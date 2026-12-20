@@ -1,0 +1,133 @@
+{
+  "run_id": "f89f7eac1efe",
+  "query": "Compare the current leading approaches to agentic web browsing.",
+  "clarifications": [],
+  "status": "error",
+  "report": null,
+  "sources": [],
+  "subtopics": [
+    {
+      "id": "s1",
+      "title": "Foundations: what agentic web browsing is",
+      "objective": "Define agentic web browsing, distinguish it from classic scraping/RPA and RAG, and map the core capability stack (perception, planning, action, memory).",
+      "queries": [
+        "what is agentic web browsing definition",
+        "agentic browsing vs web scraping vs RPA differences",
+        "web agent architecture perception planning action loop survey"
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "Taxonomy of leading technical approaches",
+      "objective": "Establish the main architectural camps (DOM/HTML text, accessibility tree, screenshot vision, set-of-marks, hybrid, API/tool-first) and their tradeoffs.",
+      "queries": [
+        "web agent approach DOM vs accessibility tree vs screenshot comparison",
+        "set-of-marks prompting browser agent",
+        "hybrid vision text browser agent architecture 2025"
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "Key commercial products and vendors",
+      "objective": "Compare the flagship commercial agentic browsing products: OpenAI Operator/Agent mode, Anthropic Computer Use, Google Project Mariner/Jules, Microsoft Copilot Vision, Perplexity Comet, and browser-native agents.",
+      "queries": [
+        "OpenAI Operator agent mode browser capabilities 2025",
+        "Anthropic computer use browser agent",
+        "Google Project Mariner vs OpenAI Operator comparison"
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "Open-source frameworks and libraries",
+      "objective": "Survey the leading open-source agentic browsing stacks (Browser Use, Skyvern, Stagehand, Playwright MCP, Multion, WebVoyager codebases) and how they differ in design.",
+      "queries": [
+        "Browser Use open source web agent framework",
+        "Skyvern vs Browser Use vs Stagehand comparison",
+        "Playwright MCP browser automation agent"
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "Benchmarks and evaluation methodology",
+      "objective": "Identify the benchmarks used to measure web agents (WebArena, WebVoyager, Mind2Web, WebBench, OSWorld, GAIA) and what current leaderboard results actually show.",
+      "queries": [
+        "WebArena WebVoyager Mind2Web benchmark leaderboard 2025",
+        "web agent benchmark success rate comparison",
+        "GAIA benchmark agentic browsing results"
+      ]
+    },
+    {
+      "id": "s6",
+      "title": "Head-to-head performance evidence",
+      "objective": "Gather independent comparative evaluations of leading approaches on success rate, task completion, and reliability.",
+      "queries": [
+        "independent evaluation OpenAI Operator vs Anthropic computer use success rate",
+        "browser agent benchmark head to head 2025",
+        "WebVoyager success rate by model comparison"
+      ]
+    },
+    {
+      "id": "s7",
+      "title": "Cost, latency, and operational economics",
+      "objective": "Quantify token/API cost, per-task latency, and infrastructure requirements of each approach to judge practical viability.",
+      "queries": [
+        "cost per task web agent token usage comparison",
+        "browser agent latency screenshot vs DOM approach",
+        "agentic browsing compute cost enterprise"
+      ]
+    },
+    {
+      "id": "s8",
+      "title": "Reliability, failure modes, and limitations",
+      "objective": "Determine common failure modes (CAPTCHAs, dynamic UIs, long-horizon tasks, hallucinated actions, login walls) and how each approach mitigates them.",
+      "queries": [
+        "web agent failure modes CAPTCHA dynamic content",
+        "why browser agents fail long horizon tasks",
+        "agentic browsing reliability limitations study"
+      ]
+    },
+    {
+      "id": "s9",
+      "title": "Security, prompt injection, and safety",
+      "objective": "Assess prompt-injection and data-exfiltration risks unique to browsing agents, plus guardrails and human-in-the-loop controls each approach uses.",
+      "queries": [
+        "prompt injection browser agent attack research",
+        "indirect prompt injection web agent defenses",
+        "browser agent security human in the loop safeguards"
+      ]
+    },
+    {
+      "id": "s10",
+      "title": "Enterprise adoption and real deployments",
+      "objective": "Examine where agentic browsing is actually deployed in production today, enterprise readiness, and integration patterns with existing systems.",
+      "queries": [
+        "enterprise browser agent deployment case study 2025",
+        "agentic browsing production use cases RPA replacement",
+        "browser agent enterprise readiness survey"
+      ]
+    },
+    {
+      "id": "s11",
+      "title": "Protocols, standards, and interoperability",
+      "objective": "Compare emerging standards that shape agentic browsing: MCP, A2A, WebMCP, browser extensions vs cloud browsers, and agentic commerce protocols.",
+      "queries": [
+        "Model Context Protocol browser agents adoption",
+        "WebMCP agentic browsing standard",
+        "agent2agent protocol web automation interoperability"
+      ]
+    },
+    {
+      "id": "s12",
+      "title": "Regulation, ethics, and future trajectory",
+      "objective": "Identify regulatory and ethical constraints (ToS, robots.txt, GDPR, agent identity/authentication) and forecast where the leading approaches are heading.",
+      "queries": [
+        "regulation autonomous web agents terms of service legality",
+        "agentic browsing privacy GDPR compliance",
+        "future of agentic web browsing predictions 2026"
+      ]
+    }
+  ],
+  "error": "Run cancelled",
+  "created_at": "2026-12-20T08:43:37+00:00",
+  "finished_at": "2026-12-20T08:47:08+00:00"
+}

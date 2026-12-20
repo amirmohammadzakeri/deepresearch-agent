@@ -1,0 +1,112 @@
+{
+  "run_id": "4f25a935d374",
+  "query": "what is health policy?",
+  "status": "error",
+  "report": null,
+  "sources": [],
+  "subtopics": [
+    {
+      "id": "s1",
+      "title": "Definition and core scope of health policy",
+      "objective": "Establish the standard academic and institutional definitions of health policy and what domains it covers.",
+      "queries": [
+        "what is health policy definition",
+        "health policy definition WHO",
+        "health policy vs health care policy definition academic"
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "Distinguishing health policy, public health, and health care policy",
+      "objective": "Clarify how health policy differs from and overlaps with public health policy, health care policy, and health services research.",
+      "queries": [
+        "difference between health policy and public health policy",
+        "health policy health services research definitions compared",
+        "scope of health policy vs health systems"
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "Key actors and stakeholders in health policy",
+      "objective": "Identify who makes and influences health policy: governments, agencies, payers, providers, industry, and advocacy groups.",
+      "queries": [
+        "key stakeholders in health policy making",
+        "role of government in health policy",
+        "health policy actors and institutions"
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "Policy instruments, types, and the policy cycle",
+      "objective": "Explain the tools governments use (regulation, financing, provision, information) and the stages of the health policy process.",
+      "queries": [
+        "health policy instruments regulation financing provision",
+        "health policy cycle agenda setting formulation implementation evaluation",
+        "types of health policy tools"
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "Theoretical frameworks for analyzing health policy",
+      "objective": "Describe major frameworks used to study health policy, such as Kingdon's multiple streams, the policy triangle, and path dependency.",
+      "queries": [
+        "Kingdon multiple streams health policy",
+        "Walt Gilson policy triangle health policy analysis",
+        "theories of health policy making frameworks"
+      ]
+    },
+    {
+      "id": "s6",
+      "title": "Health policy financing and economics",
+      "objective": "Determine how health policy shapes funding models, spending, and economic trade-offs across health systems.",
+      "queries": [
+        "health financing models policy Bismarck Beveridge national health insurance",
+        "health economics and health policy relationship",
+        "health policy cost containment and resource allocation"
+      ]
+    },
+    {
+      "id": "s7",
+      "title": "Health policy law, regulation, and governance",
+      "objective": "Examine the legal and regulatory foundations of health policy, including statutes, agencies, and accountability mechanisms.",
+      "queries": [
+        "health law and health policy regulation",
+        "health policy governance and accountability",
+        "role of regulation in health policy examples"
+      ]
+    },
+    {
+      "id": "s8",
+      "title": "Historical development of health policy",
+      "objective": "Trace how health policy emerged and evolved from 19th-century public health reforms to modern universal coverage debates.",
+      "queries": [
+        "history of health policy development",
+        "history of national health insurance and health reform",
+        "evolution of public health policy 19th century to present"
+      ]
+    },
+    {
+      "id": "s9",
+      "title": "Contemporary health policy issues and examples",
+      "objective": "Illustrate current health policy priorities and real-world cases such as the Affordable Care Act, NHS reforms, and pandemic response.",
+      "queries": [
+        "current health policy issues 2024",
+        "Affordable Care Act health policy example",
+        "NHS reform health policy case study"
+      ]
+    },
+    {
+      "id": "s10",
+      "title": "Evaluating health policy: outcomes, evidence, and careers",
+      "objective": "Determine how health policies are assessed for impact and what roles and training exist in the health policy field.",
+      "queries": [
+        "how is health policy evaluated impact evidence",
+        "health policy analysis methods",
+        "careers and degrees in health policy"
+      ]
+    }
+  ],
+  "error": "Run cancelled",
+  "created_at": "2026-12-20T07:59:54+00:00",
+  "finished_at": "2026-12-20T08:04:48+00:00"
+}

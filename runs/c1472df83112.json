@@ -1,0 +1,122 @@
+{
+  "run_id": "c1472df83112",
+  "query": "Compare the current leading approaches to agentic web browsing.",
+  "status": "error",
+  "report": null,
+  "sources": [],
+  "subtopics": [
+    {
+      "id": "s1",
+      "title": "Agentic web browsing foundations and taxonomy",
+      "objective": "Define agentic web browsing, distinguish it from traditional web automation and RPA, and establish a taxonomy of approaches.",
+      "queries": [
+        "agentic web browsing definition",
+        "AI web agent vs browser automation",
+        "taxonomy of autonomous web agents"
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "Leading commercial AI browser agents",
+      "objective": "Identify and compare the major commercial agentic browsing products (e.g., OpenAI Operator, Anthropic Computer Use, Google Project Mariner, MultiOn) in terms of capabilities and availability.",
+      "queries": [
+        "OpenAI Operator vs Anthropic Computer Use",
+        "Google Project Mariner AI browser agent",
+        "MultiOn AI web agent features"
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "Open-source web agent frameworks",
+      "objective": "Survey prominent open-source frameworks for building web browsing agents (e.g., Browser Use, LaVague, Skyvern, Agent-E) and compare their features and ecosystems.",
+      "queries": [
+        "open source web agent frameworks comparison",
+        "Browser Use vs LaVague",
+        "Skyvern AI browser agent review"
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "Technical architectures: DOM vs vision vs hybrid",
+      "objective": "Compare the main technical architectures for web agents, including DOM/HTML parsing, accessibility tree, vision-based screenshot analysis, and hybrid approaches.",
+      "queries": [
+        "DOM vs vision based web agents",
+        "accessibility tree for AI browser agents",
+        "hybrid web agent architecture comparison"
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "Reasoning and planning techniques",
+      "objective": "Examine the reasoning and planning methods used by leading web agents, such as ReAct, chain-of-thought, tree search, and multi-agent collaboration.",
+      "queries": [
+        "ReAct web agent approach",
+        "tree search web navigation agent",
+        "multi-agent web browsing architecture"
+      ]
+    },
+    {
+      "id": "s6",
+      "title": "Benchmarks and evaluation metrics",
+      "objective": "Identify the key benchmarks and evaluation metrics used to compare web agents, including WebArena, WebVoyager, Mind2Web, WebLINX, and GAIA.",
+      "queries": [
+        "WebArena benchmark leaderboard",
+        "WebVoyager evaluation results",
+        "Mind2Web benchmark web agents"
+      ]
+    },
+    {
+      "id": "s7",
+      "title": "Performance, reliability, and cost comparison",
+      "objective": "Compare leading approaches on success rates, reliability, latency, and cost, drawing on published benchmarks and real-world evaluations.",
+      "queries": [
+        "web agent success rate comparison 2025",
+        "AI browser agent latency cost benchmark",
+        "web agent reliability failure modes"
+      ]
+    },
+    {
+      "id": "s8",
+      "title": "Security, privacy, and safety risks",
+      "objective": "Assess the security, privacy, and safety challenges of agentic web browsing, including prompt injection, data leakage, and permission models.",
+      "queries": [
+        "web agent prompt injection attacks",
+        "AI browser agent security risks",
+        "agentic browsing safety best practices"
+      ]
+    },
+    {
+      "id": "s9",
+      "title": "Integration protocols and standards",
+      "objective": "Investigate emerging protocols and standards for integrating web agents with browsers and websites, such as MCP, WebMCP, and browser extensions.",
+      "queries": [
+        "Model Context Protocol web browsing integration",
+        "WebMCP standard for agents",
+        "agentic web browsing protocols"
+      ]
+    },
+    {
+      "id": "s10",
+      "title": "Practical use cases and industry adoption",
+      "objective": "Survey practical applications and industry adoption of agentic web browsing across e-commerce, travel, research, and customer support.",
+      "queries": [
+        "enterprise web agents use cases",
+        "AI agents for online shopping comparison",
+        "agentic browsing adoption case studies"
+      ]
+    },
+    {
+      "id": "s11",
+      "title": "Future trends and emerging directions",
+      "objective": "Identify future trends and research directions in agentic web browsing, including multimodal models, memory, personalization, and browser-native agents.",
+      "queries": [
+        "future of agentic web browsing",
+        "browser native AI agents trends",
+        "web agent research directions 2025"
+      ]
+    }
+  ],
+  "error": "Run cancelled",
+  "created_at": "2026-12-20T08:03:13+00:00",
+  "finished_at": "2026-12-20T08:04:48+00:00"
+}
