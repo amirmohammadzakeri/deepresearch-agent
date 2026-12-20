@@ -11,3 +11,6 @@ frontend/dist/
 # Scratch / local artefacts
 _scratch/
 *.log
+
+# Generated research runs (report + snapshot per run)
+runs/

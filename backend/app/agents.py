@@ -649,6 +649,8 @@ bullet), map to the briefs that support it, and together the sections must fully
 question.
 
 Rules:
+- Write a concise, descriptive report title (at most ~12 words). Never repeat the user's
+  question verbatim and never use a multi-line title.
 - Produce {max_sections} sections at most; fewer is fine if the material is thin.
 - Order them logically (e.g. background -> core analysis -> comparisons -> risks -> outlook).
 - Every section must be supported by the briefs provided (list their subtopic ids).
@@ -671,6 +673,10 @@ Method:
 - Never invent facts, numbers or quotes.
 
 Write ONLY this section's body in markdown:
+- Start directly with the section's content. Never narrate your own process: no
+  "Let me…", "I'll…", "Now I…", planning notes, or meta-commentary about closing
+  gaps or reading pages — output only the finished section.
+- Do not repeat the section title as a heading (it is added automatically).
 - No document title and no "Sources"/"References" section.
 - Use sub-headings, paragraphs and bullet lists as needed.
 - Be detailed and concrete: include facts, numbers, names, dates and trade-offs.
@@ -681,7 +687,8 @@ question and the section-by-section findings, write a short executive summary (1
 paragraphs) that states the headline conclusions and signposts the rest of the report.
 
 Rules:
-- No heading, no "Sources" section, no bullet lists.
+- No heading, no "Sources" section, no bullet lists, no process narration or preamble.
+- Start directly with the summary.
 - Do not invent facts; only use what is in the summaries.
 - Be substantive but concise — this is an opener, not the report body."""
 
@@ -722,6 +729,21 @@ async def _compose_report(
     return body
 
 
+def _fallback_title(query: str) -> str:
+    """Build a clean, single-line fallback title from the raw question.
+
+    The question may span several lines/paragraphs; the report heading must not,
+    so whitespace is collapsed and the title is trimmed to the first sentence.
+    """
+    q = re.sub(r"\s+", " ", (query or "").strip())
+    if not q:
+        return "Research report"
+    head = re.split(r"(?<=[.!?])\s+", q)[0].strip() or q
+    if len(head) > 120:
+        head = head[:117].rstrip() + "…"
+    return f"Research report: {head}"
+
+
 async def _make_outline(
     query: str,
     subtopics: list[Subtopic],
@@ -729,7 +751,7 @@ async def _make_outline(
     emit: Emit,
     guidance: str = "",
 ) -> tuple[str, list[Section]]:
-    title = f"Research report: {query}"
+    title = _fallback_title(query)
     sections: list[Section] = []
     agent = Agent(
         client=make_client(),
@@ -759,6 +781,7 @@ async def _make_outline(
 
 
 def _parse_outline(raw: str, query: str) -> tuple[str, list[Section]]:
+    fallback = _fallback_title(query)
     text = raw.strip()
     fence = re.search(r"```(?:json)?\s*(.*?)```", text, re.DOTALL)
     if fence:
@@ -769,10 +792,13 @@ def _parse_outline(raw: str, query: str) -> tuple[str, list[Section]]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError:
-        return f"Research report: {query}", []
+        return fallback, []
     if not isinstance(data, dict):
-        return f"Research report: {query}", []
-    title = str(data.get("title") or f"Research report: {query}").strip()
+        return fallback, []
+    # Collapse whitespace: a model may echo a multi-line question into the title.
+    title = re.sub(r"\s+", " ", str(data.get("title") or "").strip())
+    if not title or len(title) > 200:
+        title = fallback
     items = data.get("sections")
     if not isinstance(items, list):
         return title, []
@@ -780,12 +806,55 @@ def _parse_outline(raw: str, query: str) -> tuple[str, list[Section]]:
     for i, item in enumerate(items):
         if not isinstance(item, dict):
             continue
-        stitle = str(item.get("title") or f"Section {i + 1}").strip()
-        focus = str(item.get("focus") or stitle).strip()
+        stitle = re.sub(r"\s+", " ", str(item.get("title") or f"Section {i + 1}").strip())
+        focus = re.sub(r"\s+", " ", str(item.get("focus") or stitle).strip())
         subs = [str(s).strip() for s in (item.get("subtopics") or []) if str(s).strip()]
         out.append(Section(id=str(item.get("id") or f"r{i + 1}"), title=stitle, focus=focus,
                            subtopics=subs))
     return title, out
+
+
+# Lines an LLM writes when it narrates its own process instead of the report.
+_NARRATION_RE = re.compile(
+    r"^(?:let me|let's|i'll|i will|i need|i should|i'm|i am|"
+    r"now,? i\b|next,? i\b|first,? i\b|before writing|to close the gap|"
+    r"to fill the gap|to cover the gap)\b",
+    re.IGNORECASE,
+)
+
+
+def _norm_title(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+def _clean_section_body(title: str, text: str) -> str:
+    """Strip writer artefacts the model may prepend to a section.
+
+    Removes a leading duplicate of the section title (added again by the
+    assembler) and any leading block of process narration such as
+    ``"Let me capture the remaining content..."``. Only the leading region is
+    touched, so body prose that happens to contain such phrases is preserved.
+    """
+    text = (text or "").strip()
+    if not text:
+        return text
+    lines = text.splitlines()
+    target = _norm_title(title)
+    while lines:
+        first = lines[0].strip()
+        if not first:
+            lines.pop(0)
+            continue
+        heading_text = re.sub(r"^#{1,6}\s*", "", first)
+        if target and _norm_title(heading_text) == target:
+            lines.pop(0)
+            continue
+        if not first.startswith("#") and _NARRATION_RE.match(first):
+            lines.pop(0)
+            continue
+        break
+    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(lines).strip())
+    return cleaned
 
 
 async def _draft_sections(
@@ -844,7 +913,7 @@ async def _draft_sections(
                 logger.exception("section %s failed: %s", sec.id, exc)
                 emit({"type": "warning", "message": f"Section {sec.id} failed: {exc}"})
                 text = briefs
-            contents[sec.id] = text
+            contents[sec.id] = _clean_section_body(sec.title, text)
             emit({"type": "section_done", "section": sec.id, "chars": len(text)})
             queue.task_done()
 
@@ -904,7 +973,8 @@ def _assemble(
     contents: dict[str, str],
     sources: dict[str, Source],
 ) -> str:
-    parts: list[str] = [f"# {title}".strip()]
+    title = re.sub(r"\s+", " ", (title or "").strip()) or "Research report"
+    parts: list[str] = [f"# {title}"]
     if intro:
         parts.append(intro)
     for sec in sections:
