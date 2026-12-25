@@ -26,3 +26,7 @@ def make_client(model: str | None = None) -> OpenAIChatCompletionClient:
 
 def planner_client() -> OpenAIChatCompletionClient:
     return make_client(settings.planner_model or settings.llm_model)
+
+
+def critic_client() -> OpenAIChatCompletionClient:
+    return make_client(settings.critic_model or settings.llm_model)

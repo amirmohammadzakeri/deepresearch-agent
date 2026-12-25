@@ -51,6 +51,8 @@ class Settings:
     llm_model: str = os.environ.get("LLM_MODEL", "deepseek/deepseek-v4.1-flash")
     # Cheaper/faster model for the planner; falls back to the main model.
     planner_model: str = os.environ.get("PLANNER_MODEL", "")
+    # Model for the critic (questioner) sub-agent; falls back to the main model.
+    critic_model: str = os.environ.get("CRITIC_MODEL", "")
 
     # --- Research behaviour ---
     # The number of research topics is chosen by the planner from the question
@@ -75,6 +77,11 @@ class Settings:
     clarify_search_results: int = int(os.environ.get("CLARIFY_SEARCH_RESULTS", "5"))
     # Distil a long question into a short keyword search query before that search.
     clarify_distill_query: bool = _env_bool("CLARIFY_DISTILL_QUERY", True)
+    # After the first research round, a critic (questioner) sub-agent reviews the
+    # briefs for caveats (contradictions, gaps, unsupported claims) and turns
+    # them into follow-up subtopics for another research round. 0 disables it.
+    critic_rounds: int = int(os.environ.get("CRITIC_ROUNDS", "1"))
+    max_followup_topics: int = int(os.environ.get("MAX_FOLLOWUP_TOPICS", "5"))
     read_max_chars: int = int(os.environ.get("READ_MAX_CHARS", "12000"))
     search_max_results: int = int(os.environ.get("SEARCH_MAX_RESULTS", "8"))
     agent_timeout_seconds: int = int(os.environ.get("AGENT_TIMEOUT_SECONDS", "600"))

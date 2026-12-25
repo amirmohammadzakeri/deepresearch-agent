@@ -15,7 +15,11 @@ Pipeline
    Every section is written by its own tool-using agent that can carry out
    follow-up research to close gaps, and the sections are then stitched into one
    cited markdown report.
-5. **Citation pass** – sources are collected from the actual browser reads and
+5. **Critic rounds** – a questioner sub-agent reviews the collected briefs for
+   caveats (contradictions, unsupported claims, gaps against the question and
+   the user's guidance) and plans follow-up topics; another research round
+   drains them before the report is written.
+6. **Citation pass** – sources are collected from the actual browser reads and
    the section drafts' URL citations are normalised to ``[n]``.
 """
 from __future__ import annotations
@@ -31,7 +35,7 @@ from agent_framework import Agent, tool
 
 from .config import settings
 from .firefox import FirefoxMCP, SearchResult, get_browser
-from .llm import make_client, planner_client
+from .llm import critic_client, make_client, planner_client
 
 logger = logging.getLogger("agents")
 
@@ -141,21 +145,31 @@ async def make_plan(query: str, emit: Emit, guidance: str = "") -> list[Subtopic
     return subtopics
 
 
-def _parse_plan(raw: str) -> list[Subtopic]:
-    text = raw.strip()
-    # strip code fences if present
+def _extract_json(raw: str) -> dict[str, Any] | None:
+    """Extract the outermost JSON object from an LLM reply, if any.
+
+    Tolerates code fences and surrounding prose; returns ``None`` when no valid
+    JSON object can be recovered.
+    """
+    text = (raw or "").strip()
     fence = re.search(r"```(?:json)?\s*(.*?)```", text, re.DOTALL)
     if fence:
         text = fence.group(1).strip()
-    # grab the outermost JSON object
     start, end = text.find("{"), text.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        text = text[start : end + 1]
+    if start == -1 or end == -1 or end <= start:
+        return None
     try:
-        data = json.loads(text)
+        data = json.loads(text[start : end + 1])
     except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _parse_plan(raw: str) -> list[Subtopic]:
+    data = _extract_json(raw)
+    if data is None:
         return []
-    items = data.get("subtopics") if isinstance(data, dict) else None
+    items = data.get("subtopics")
     if not isinstance(items, list):
         return []
     out: list[Subtopic] = []
@@ -336,19 +350,13 @@ async def make_clarifications(query: str) -> list[str]:
 
 def _parse_clarifications(raw: str) -> list[str]:
     text = (raw or "").strip()
-    fence = re.search(r"```(?:json)?\s*(.*?)```", text, re.DOTALL)
-    if fence:
-        text = fence.group(1).strip()
-    start, end = text.find("{"), text.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        text = text[start : end + 1]
+    data = _extract_json(text)
     questions: list[str] = []
-    try:
-        data = json.loads(text)
-        items = data.get("questions") if isinstance(data, dict) else None
+    if data is not None:
+        items = data.get("questions")
         if isinstance(items, list):
             questions = [str(q).strip() for q in items if str(q).strip()]
-    except json.JSONDecodeError:
+    else:
         # tolerate a plain list of questions, one per line
         questions = [
             re.sub(r"^\s*(?:[-*\d.)\]]+)\s*", "", line).strip()
@@ -388,6 +396,98 @@ def _format_guidance(clarifications: list[dict[str, Any]] | None) -> str:
         lines.extend(f"- {q}" for q in asked)
     lines.append(f"User's reply: {answers[0]}")
     return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+# critic (questioner): review the briefs, find caveats, plan follow-up research
+# --------------------------------------------------------------------------- #
+
+CRITIC_INSTRUCTIONS = """You are the questioner — a critical reviewer for a deep-research agent.
+
+You are given the user's research question, any binding user guidance, and the research
+briefs collected so far. Your job is to find what the briefs do NOT yet establish:
+- contradictions or disagreements between sources that the briefs left unresolved,
+- claims presented without a source, or evidence that looks thin, outdated or second-hand,
+- important angles of the question (or of the user's guidance) the briefs never covered,
+- vagueness where a concrete fact, number, date or comparison is needed.
+
+Rules:
+- Ground every caveat in the briefs: say what is missing or conflicting, not generic advice.
+- Only propose follow-up topics where new evidence would actually change the answer; an
+  empty topic list is acceptable when the briefs already answer the question.
+- At most {max_topics} topics; prefer fewer, sharper ones. Give 1-3 seed queries per topic.
+- Return ONLY valid JSON, no prose, in exactly this shape:
+{{"caveats":["one caveat per string"],"subtopics":[{{"id":"f1","title":"short title","objective":"one sentence describing what to determine","queries":["search query 1"]}}]}}"""
+
+
+async def make_critique(
+    query: str,
+    subtopics: list[Subtopic],
+    findings: dict[str, str],
+    emit: Emit,
+    guidance: str = "",
+    round_no: int = 1,
+) -> tuple[list[str], list[Subtopic]]:
+    """Review the accumulated briefs for caveats and plan follow-up research.
+
+    Returns ``(caveats, followup_subtopics)``; either may be empty. On failure the
+    run degrades gracefully to the evidence already gathered.
+    """
+    emit(
+        {
+            "type": "status",
+            "stage": "critic",
+            "message": f"Reviewer checking the findings for caveats (round {round_no})",
+        }
+    )
+    agent = Agent(
+        client=critic_client(),
+        name="Critic",
+        instructions=CRITIC_INSTRUCTIONS.format(max_topics=settings.max_followup_topics),
+    )
+    prompt = f"Research question:\n{query}\n\n"
+    if guidance:
+        prompt += f"User guidance (from clarifying questions):\n{guidance}\n\n"
+    prompt += f"Research briefs collected so far:\n{_brief_block(subtopics, findings)}\n\n"
+    prompt += "Return the JSON critique now."
+    try:
+        result = await asyncio.wait_for(agent.run(prompt), timeout=settings.agent_timeout_seconds)
+        caveats, followups = _parse_critique(result.text or "")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("critic round %d failed: %s", round_no, exc)
+        emit({"type": "warning", "message": f"Critic round {round_no} failed: {exc}"})
+        return [], []
+
+    # Renumber so follow-up ids can never collide with planner ids across rounds.
+    followups = [
+        Subtopic(id=f"f{round_no}_{i + 1}", title=t.title, objective=t.objective, queries=t.queries)
+        for i, t in enumerate(followups[: settings.max_followup_topics])
+    ]
+    emit({"type": "critique", "caveats": caveats})
+    if followups:
+        emit({"type": "followup_plan", "subtopics": [s.as_dict() for s in followups]})
+    return caveats, followups
+
+
+def _parse_critique(raw: str) -> tuple[list[str], list[Subtopic]]:
+    data = _extract_json(raw)
+    if data is None:
+        return [], []
+    caveats = [str(c).strip() for c in (data.get("caveats") or []) if str(c).strip()]
+    items = data.get("subtopics")
+    out: list[Subtopic] = []
+    if isinstance(items, list):
+        for i, item in enumerate(items):
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or f"Follow-up {i + 1}").strip()
+            objective = str(item.get("objective") or title).strip()
+            queries = [str(q).strip() for q in (item.get("queries") or []) if str(q).strip()]
+            out.append(
+                Subtopic(id=str(item.get("id") or f"f{i + 1}"), title=title,
+                         objective=objective, queries=queries)
+            )
+    return caveats, out
 
 
 # --------------------------------------------------------------------------- #
@@ -545,7 +645,21 @@ async def research(
     # 2) a fixed pool of researchers drains the queue
     findings = await _research_queue(query, subtopics, sources, emit, browser, guidance)
 
-    # 3) agentically compose the report, section by section
+    # 3) critic rounds: a questioner reviews the briefs for caveats and plans
+    #    follow-up topics; another research round drains them. Each round sees
+    #    all briefs collected so far, so it can also flag what round 2 left open.
+    for round_no in range(1, settings.critic_rounds + 1):
+        _caveats, followups = await make_critique(
+            query, subtopics, findings, emit, guidance, round_no
+        )
+        if not followups:
+            break
+        subtopics.extend(followups)
+        findings.update(
+            await _research_queue(query, followups, sources, emit, browser, guidance)
+        )
+
+    # 4) agentically compose the report, section by section
     report = await _compose_report(
         query, subtopics, findings, sources, emit, browser, guidance
     )
@@ -782,18 +896,8 @@ async def _make_outline(
 
 def _parse_outline(raw: str, query: str) -> tuple[str, list[Section]]:
     fallback = _fallback_title(query)
-    text = raw.strip()
-    fence = re.search(r"```(?:json)?\s*(.*?)```", text, re.DOTALL)
-    if fence:
-        text = fence.group(1).strip()
-    start, end = text.find("{"), text.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        text = text[start : end + 1]
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        return fallback, []
-    if not isinstance(data, dict):
+    data = _extract_json(raw)
+    if data is None:
         return fallback, []
     # Collapse whitespace: a model may echo a multi-line question into the title.
     title = re.sub(r"\s+", " ", str(data.get("title") or "").strip())

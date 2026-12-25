@@ -5,9 +5,10 @@ topics, draining it with a small pool of researcher agents over the live web, an
 cited report section by section** — with live progress streaming in the browser.
 
 ```
-question ─▶ clarify ─▶ planner ─▶ topic queue ─▶ researcher pool ─▶ briefs ─▶ outliner ─▶ section writers ─▶ assemble
-            (ask user  (N topics)  (size from   (MAX_CONCURRENCY   (per-topic) (sections)  (tool-using, can    (+ sources)
-             to guide)               the question)  workers pull)                             do follow-ups)
+question ─▶ clarify ─▶ planner ─▶ topic queue ─▶ researcher pool ─▶ briefs ─▶ critic ─▶ follow-up queue ─▶ outliner ─▶ section writers ─▶ assemble
+            (ask user  (N topics)  (size from   (MAX_CONCURRENCY   (per-topic) (finds     (another drain     (sections)  (tool-using, can    (+ sources)
+             to guide)               the question)  workers pull)                             caveats,   round, CRITIC_ROUNDS)             do follow-ups)
+                                                                                                plans gaps)
 ```
 
 | Layer | Technology |
@@ -87,8 +88,8 @@ npm run dev        # http://localhost:5173, proxies /api to the backend on :8000
 | `GET` | `/api/research/{run_id}/events` | Server-Sent Events stream of progress |
 
 Event types streamed over SSE: `status`, `clarifying`, `plan`, `subagent_start`, `search`,
-`search_results`, `read`, `read_done`, `subagent_done`, `outline`, `section_start`,
-`section_done`, `warning`, `report`, `sources`, `done`, `error`.
+`search_results`, `read`, `read_done`, `subagent_done`, `critique`, `followup_plan`,
+`outline`, `section_start`, `section_done`, `warning`, `report`, `sources`, `done`, `error`.
 
 ### Guided research flow
 
@@ -107,6 +108,23 @@ The question is first distilled into a short keyword query (`CLARIFY_DISTILL_QUE
 long conversational question searches well; `CLARIFY_SEARCH_RESULTS` caps how many results
 feed the clarifier. Set `CLARIFY_WITH_SEARCH=false` to ask questions without searching.
 
+### Critic rounds (questioner sub-agent)
+
+After the first research round drains, a **critic sub-agent** reads all the briefs together
+with the question and the user's guidance and hunts for caveats: contradictions between
+sources, unsupported claims, gaps against the question or guidance, and thin or outdated
+evidence. Each caveat is flagged in the sidebar ("Reviewer caveats"), and where new
+evidence would actually change the answer the critic plans follow-up topics (`f…` ids) that
+join the topic queue for another research round by the same worker pool. The outliner and
+section writers then see round-1 and follow-up briefs alike.
+
+`CRITIC_ROUNDS` (default `1`) controls how many critique → re-research cycles run; each
+round reviews everything collected so far, so it can also flag what the previous round left
+open. `MAX_FOLLOWUP_TOPICS` caps the follow-ups per round, `CRITIC_MODEL` picks a
+cheaper/faster model for the critic, and `CRITIC_ROUNDS=0` skips the step entirely (the
+pipeline then behaves exactly as before). If the critic fails or finds nothing, the run
+continues on the evidence already gathered.
+
 ## Configuration
 
 All settings are environment variables (see `.env.example`). Key ones:
@@ -123,6 +141,9 @@ All settings are environment variables (see `.env.example`). Key ones:
 | `CLARIFY_WITH_SEARCH` | `true` | Run one reconnaissance search to ground the questions |
 | `CLARIFY_SEARCH_RESULTS` | `5` | Results kept from that reconnaissance search |
 | `CLARIFY_DISTILL_QUERY` | `true` | Distil the question into a short keyword search query first |
+| `CRITIC_ROUNDS` | `1` | Critique → re-research cycles after round 1 (`0` = off) |
+| `MAX_FOLLOWUP_TOPICS` | `5` | Follow-up topics the critic may plan per round |
+| `CRITIC_MODEL` | (main model) | Model for the critic sub-agent |
 | `MAX_REPORT_SECTIONS` | `8` | Cap on report sections the outliner may produce |
 | `MAX_SEARCHES_PER_AGENT` | `3` | Search budget per subagent |
 | `MAX_READS_PER_AGENT` | `5` | Page-read budget per subagent |
@@ -140,7 +161,7 @@ backend/app/
   config.py    # settings
   firefox.py   # async Firefox-MCP client + search()/read() + DuckDuckGo HTML parsing
   llm.py       # Agent Framework OpenAI-compatible client factory
-  agents.py    # planner, parallel researchers, writer, orchestration
+  agents.py    # planner, parallel researchers, critic (questioner), writer, orchestration
   runs.py      # run manager + event fan-out + on-disk persistence
   main.py      # FastAPI app + SSE
 frontend/src/

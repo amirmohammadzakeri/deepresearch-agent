@@ -24,6 +24,7 @@ export default function SidebarCard({
   meta,
   defaultOpen = true,
   className,
+  cardClassName,
   contentClassName,
   children,
 }) {
@@ -36,7 +37,7 @@ export default function SidebarCard({
       className={cn("group/section block shrink-0", className)}
       style={{ "--animation-duration": `${ANIMATION_DURATION}ms` }}
     >
-      <Card className="gap-0">
+      <Card className={cn("gap-0 transition-[box-shadow,ring-color] duration-200", cardClassName)}>
         <CardHeader>
           <CardTitle>
             <CollapsibleTrigger className="group/trigger -mx-1 flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-1 py-0.5 text-start outline-none transition-colors focus-visible:ring-1 focus-visible:ring-ring/50">

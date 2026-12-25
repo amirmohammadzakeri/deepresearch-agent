@@ -83,6 +83,8 @@ async def health() -> dict:
         "ask_clarifications": settings.ask_clarifications,
         "max_clarifications": settings.max_clarifications,
         "clarify_with_search": settings.clarify_with_search,
+        "critic_rounds": settings.critic_rounds,
+        "max_followup_topics": settings.max_followup_topics,
     }
 
 

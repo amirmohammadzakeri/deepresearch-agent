@@ -39,6 +39,7 @@ const initialState = {
   subtopics: [],
   sections: [],
   sources: [],
+  caveats: [], // reviewer caveats flagged between research rounds
   error: null,
   warnings: [],
 };
@@ -100,6 +101,18 @@ function reducer(state, ev) {
         ...state,
         subtopics: (ev.subtopics || []).map((s) => ({ ...s, actions: [], status: "pending" })),
       };
+    case "followup_plan": {
+      // The critic's follow-up topics join the round-1 ones in the timeline;
+      // append (deduped by id) instead of replacing.
+      const additions = (ev.subtopics || [])
+        .filter((s) => s?.id && !state.subtopics.some((t) => t.id === s.id))
+        .map((s) => ({ ...s, actions: [], status: "pending" }));
+      return additions.length
+        ? { ...state, subtopics: [...state.subtopics, ...additions] }
+        : state;
+    }
+    case "critique":
+      return { ...state, caveats: [...state.caveats, ...(ev.caveats || [])] };
     case "outline":
       return {
         ...state,
@@ -230,14 +243,14 @@ function Header() {
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="grid size-9 place-items-center rounded-lg bg-primary/10 text-lg text-primary"
+          className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-primary/25 to-primary/5 text-lg text-primary ring-1 ring-inset ring-primary/25"
         >
           ◈
         </span>
         <div className="leading-tight">
           <h1 className="font-heading text-sm font-semibold">Deep Research Agent</h1>
           <p className="text-xs text-muted-foreground">
-            Plan → parallel subagents → synthesis, driven by the Firefox MCP
+            Plan → parallel subagents → critic → synthesis, driven by the Firefox MCP
           </p>
         </div>
       </div>
@@ -265,11 +278,14 @@ function ModelBadge() {
 
 function ResearchWelcome() {
   return (
-    <div className="mb-6 flex flex-col gap-1 px-2">
-      <p className="animate-in fade-in slide-in-from-bottom-1 fill-mode-both text-2xl font-medium tracking-tight duration-200 motion-reduce:animate-none">
-        Ask a research question
+    <div className="mb-6 flex flex-col gap-1.5 px-2">
+      <p className="animate-in fade-in slide-in-from-bottom-1 fill-mode-both text-3xl font-semibold tracking-tight duration-200 motion-reduce:animate-none">
+        Ask a{" "}
+        <span className="bg-gradient-to-r from-primary to-[oklch(0.78_0.14_320)] bg-clip-text text-transparent">
+          research question
+        </span>
       </p>
-      <p className="text-sm text-muted-foreground">
+      <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
         The agent asks a few clarifying questions, then plans subtopics, dispatches parallel
         researchers, and writes a cited report — progress and sources stream into the side panel.
       </p>
@@ -283,6 +299,7 @@ function ResearchSidebar({ run, elapsed }) {
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 [scrollbar-gutter:stable] [scrollbar-width:thin] [&>*]:shrink-0">
         <RunSummary run={run} elapsed={elapsed} />
         <ClarificationCard clarification={run.clarification} />
+        <CaveatsCard caveats={run.caveats} />
         <ProgressTimeline run={run} />
         <SourcesPanel sources={run.sources} />
       </div>
@@ -290,10 +307,31 @@ function ResearchSidebar({ run, elapsed }) {
   );
 }
 
+function CaveatsCard({ caveats }) {
+  if (!caveats?.length) return null;
+  return (
+    <SidebarCard title="Reviewer caveats" defaultOpen cardClassName="ring-amber-500/25">
+      <div className="flex flex-col gap-2">
+        <p className="text-xs text-muted-foreground">
+          The reviewer flagged these gaps in the research so far; follow-up topics
+          were dispatched to close them.
+        </p>
+        <ul className="flex list-disc flex-col gap-1.5 ps-4 text-xs">
+          {caveats.map((caveat, i) => (
+            <li key={i} className="leading-relaxed">
+              {caveat}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </SidebarCard>
+  );
+}
+
 function ClarificationCard({ clarification }) {
   if (!clarification?.questions?.length) return null;
   return (
-    <SidebarCard title="Guidance needed" defaultOpen>
+    <SidebarCard title="Guidance needed" defaultOpen cardClassName="ring-primary/30">
       <div className="flex flex-col gap-2">
         <p className="text-xs text-muted-foreground">
           Answer the questions in the form in the chat to steer the research, or
@@ -351,6 +389,13 @@ function RunSummary({ run, elapsed }) {
             {elapsed.toFixed(0)}s
           </span>
         ) : null
+      }
+      cardClassName={
+        phase === "running" || phase === "clarifying"
+          ? "ring-primary/30"
+          : phase === "error"
+            ? "ring-destructive/30"
+            : undefined
       }
     >
       <div className="flex flex-col gap-1">
