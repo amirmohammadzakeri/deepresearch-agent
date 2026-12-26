@@ -112,6 +112,21 @@ class Settings:
     # <run_id>.json (full snapshot: report, sources, subtopics).
     runs_dir: str = os.environ.get("RUNS_DIR") or str(REPO_ROOT / "runs")
 
+    # --- Platform projects ---
+    # Registry for platform-level projects (JSON store) that group research
+    # runs, translation jobs, and the books imported into each project.
+    platform_data_dir: str = os.environ.get("PLATFORM_DATA_DIR", "") or str(REPO_ROOT / "platform")
+
+    # --- Translation agent ---
+    # Library root for the translation engine: imported DOCX sources, the
+    # SQLite state database, and export bundles live here.
+    translation_library_dir: str = os.environ.get(
+        "TRANSLATION_LIBRARY_DIR", ""
+    ) or str(REPO_ROOT / "library")
+    # Default generation model for translation projects; a project's TOML
+    # config (`generation.generation_model`) overrides it.
+    translation_model: str = os.environ.get("TRANSLATION_MODEL", "")
+
     # --- Web servers ---
     frontend_dist: str = str(REPO_ROOT / "frontend" / "dist")
     allowed_origins: list[str] = field(

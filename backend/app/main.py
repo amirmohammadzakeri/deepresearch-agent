@@ -1,4 +1,4 @@
-"""FastAPI application exposing the deep-research agent."""
+"""FastAPI application for the researcher agent platform (research + translation)."""
 from __future__ import annotations
 
 import asyncio
@@ -16,6 +16,8 @@ from pydantic import BaseModel, field_validator
 from .config import settings
 from .firefox import shutdown_browser
 from .runs import TERMINAL, manager
+from .translation.translation_api import router as translation_router, run_manager as translation_run_manager
+from .platform_api import router as platform_router
 from . import agents
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -24,13 +26,14 @@ logger = logging.getLogger("main")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("deep-research agent starting (model=%s)", settings.llm_model)
+    logger.info("researcher agent platform starting (model=%s)", settings.llm_model)
     yield
     await manager.shutdown()
+    await translation_run_manager.shutdown()
     await shutdown_browser()
 
 
-app = FastAPI(title="Deep Research Agent", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Researcher Agent Platform", version="0.2.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -49,6 +52,7 @@ class Clarification(BaseModel):
 class ResearchRequest(BaseModel):
     query: str
     clarifications: list[Clarification] = []
+    project_id: str | None = None  # platform project to attach the run to
 
     @field_validator("query")
     @classmethod
@@ -88,6 +92,31 @@ async def health() -> dict:
     }
 
 
+@app.get("/api/agents")
+async def agents_registry() -> dict:
+    """Agent registry for the frontend nav."""
+    return {
+        "agents": [
+            {
+                "id": "research",
+                "name": "Deep Research",
+                "description": "Multi-agent web research with clarifications, critic rounds, and cited reports.",
+                "endpoint_prefix": "/api/research",
+            },
+            {
+                "id": "translation",
+                "name": "Expert Translation",
+                "description": "Author-aware translation and commentary with human review and versioned exports.",
+                "endpoint_prefix": "/api/translation",
+            },
+        ]
+    }
+
+
+app.include_router(translation_router)
+app.include_router(platform_router)
+
+
 @app.post("/api/clarify")
 async def clarify(req: ClarifyRequest) -> dict:
     """Ask the agent for scoping questions to guide the upcoming research."""
@@ -100,7 +129,15 @@ async def clarify(req: ClarifyRequest) -> dict:
 @app.post("/api/research")
 async def create_research(req: ResearchRequest) -> dict:
     clarifications = [c.model_dump() for c in req.clarifications]
-    run = manager.create(req.query, clarifications)
+    run = manager.create(req.query, clarifications, req.project_id)
+    if req.project_id:
+        try:
+            from .platform import _default_store
+
+            _default_store().add_task(req.project_id, "research", req.query, run.id)
+        except Exception:  # noqa: BLE001
+            logger.warning("could not attach run %s to project %s", run.id, req.project_id,
+                           exc_info=True)
     manager.start(run)
     return {"run_id": run.id, "query": run.query, "clarifications": run.clarifications}
 

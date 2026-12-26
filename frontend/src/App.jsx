@@ -11,10 +11,15 @@ import { Activity, CheckCircle2, XCircle } from "lucide-react";
 import { createResearchAdapter } from "./researchAdapter.js";
 import { CLARIFY_TOOL_NAME, clarifyToolkit } from "./components/clarify-tool.aui";
 import { Thread } from "./components/thread.aui";
+import { PlatformHeader } from "./components/PlatformHeader.jsx";
 import ProgressTimeline from "./components/ProgressTimeline.jsx";
 import SidebarCard from "./components/SidebarCard.jsx";
 import SourcesPanel from "./components/SourcesPanel.jsx";
-import { Badge } from "./components/ui/badge";
+import TranslationPage from "./translation/TranslationPage.jsx";
+import ProjectsPage from "./project/ProjectsPage.jsx";
+import ProjectPage from "./project/ProjectPage.jsx";
+import { getPlatformProject } from "./platformApi.js";
+import { platformStore } from "./platformStore.js";
 
 const EXAMPLES = [
   "What are best practices for building multi-agent deep-research systems?",
@@ -194,24 +199,77 @@ function reducer(state, ev) {
   }
 }
 
+// Hash routes form a hierarchy: Projects → project → task.
+//   #/                          projects landing
+//   #/p/{projectId}             project detail (tasks + books)
+//   #/p/{id}/research           research task workspace
+//   #/p/{id}/translation        translation workspace
+//   #/p/{id}/translation/{job}  translation job workspace
+function parseRoute() {
+  const h = window.location.hash;
+  let m;
+  if ((m = h.match(/^#\/p\/([^/]+)\/translation\/([^/]+)/))) {
+    return { view: "translation", projectId: m[1], jobId: m[2] };
+  }
+  if ((m = h.match(/^#\/p\/([^/]+)\/translation/))) {
+    return { view: "translation", projectId: m[1], jobId: null };
+  }
+  if ((m = h.match(/^#\/p\/([^/]+)\/research/))) {
+    return { view: "research", projectId: m[1] };
+  }
+  if ((m = h.match(/^#\/p\/([^/]+)/))) {
+    return { view: "project", projectId: m[1] };
+  }
+  if (h.startsWith("#/research") || h.startsWith("#/translation") || h.startsWith("#/project")) {
+    return { view: "legacy" };
+  }
+  return { view: "projects" };
+}
+
 export default function App() {
   const [run, dispatch] = useReducer(reducer, initialState);
   const adapter = useMemo(() => createResearchAdapter(dispatch), []);
   const runtime = useLocalRuntime(adapter, RUNTIME_OPTIONS);
+  // Lightweight hash routing: #/translation and #/project are the other views.
+  const [route, setRoute] = useState(() => parseRoute());
+  useEffect(() => {
+    const onHash = () => setRoute(parseRoute());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
-  return (
-    <AssistantRuntimeProvider runtime={runtime} config={SUGGESTIONS_CONFIG}>
-      <AppShell run={run} />
-    </AssistantRuntimeProvider>
-  );
+  // Old top-tab hashes fall back to the current project (or the landing page).
+  useEffect(() => {
+    if (route.view !== "legacy") return;
+    const projectId = platformStore.get().projectId;
+    window.location.hash = projectId ? `#/p/${projectId}` : "#/";
+  }, [route]);
+
+  if (route.view === "projects") {
+    return <ProjectsPage />;
+  }
+  if (route.view === "translation") {
+    return <TranslationPage projectId={route.projectId} jobId={route.jobId} />;
+  }
+  if (route.view === "project") {
+    return <ProjectPage projectId={route.projectId} />;
+  }
+  if (route.view === "research") {
+    return (
+      <AssistantRuntimeProvider runtime={runtime} config={SUGGESTIONS_CONFIG}>
+        <AppShell run={run} projectId={route.projectId} />
+      </AssistantRuntimeProvider>
+    );
+  }
+  return null; // legacy redirect in flight
 }
 
-function AppShell({ run }) {
+function AppShell({ run, projectId }) {
   const elapsed = useElapsed(run.phase);
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
-      <Header />
+      <Header projectId={projectId} />
       <div className="flex min-h-0 flex-1">
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
           <Thread components={{ Welcome: ResearchWelcome }} />
@@ -237,42 +295,33 @@ function useElapsed(phase) {
   return elapsed;
 }
 
-function Header() {
-  return (
-    <header className="flex shrink-0 items-center justify-between gap-4 border-b bg-background/80 px-5 py-3 backdrop-blur">
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-primary/25 to-primary/5 text-lg text-primary ring-1 ring-inset ring-primary/25"
-        >
-          ◈
-        </span>
-        <div className="leading-tight">
-          <h1 className="font-heading text-sm font-semibold">Deep Research Agent</h1>
-          <p className="text-xs text-muted-foreground">
-            Plan → parallel subagents → critic → synthesis, driven by the Firefox MCP
-          </p>
-        </div>
-      </div>
-      <ModelBadge />
-    </header>
-  );
-}
+function Header({ projectId }) {
+  const [project, setProject] = useState(null);
 
-function ModelBadge() {
-  const [info, setInfo] = useState(null);
+  // The run must attach to the project this workspace belongs to.
   useEffect(() => {
-    fetch("/api/health")
-      .then((r) => r.json())
-      .then(setInfo)
+    if (projectId) platformStore.setProject(projectId);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId) return undefined;
+    let alive = true;
+    getPlatformProject(projectId)
+      .then((p) => alive && setProject(p))
       .catch(() => {});
-  }, []);
-  if (!info) return null;
+    return () => {
+      alive = false;
+    };
+  }, [projectId]);
+
   return (
-    <Badge variant="outline" className="gap-1.5 font-mono font-normal" title={info.base_url}>
-      <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-      {info.model}
-    </Badge>
+    <PlatformHeader
+      items={[
+        { label: "Projects", href: "#/" },
+        project ? { label: project.name, href: `#/p/${projectId}` } : null,
+        { label: "Deep research" },
+      ].filter(Boolean)}
+    />
   );
 }
 

@@ -1,8 +1,16 @@
-# Deep Research Agent
+# Researcher Agent Platform
 
-A web-based deep-research agent that answers questions by **planning a queue of research
-topics, draining it with a small pool of researcher agents over the live web, and building a
-cited report section by section** — with live progress streaming in the browser.
+A single web app hosting **agents built for researchers**, each with its own UI, served by one
+FastAPI backend with one shared frontend. Two agents ship today:
+
+- **Deep Research** (`#/`) — answers questions by planning a queue of research topics, draining
+  it with a pool of researcher agents over the live web, and building a cited report section by
+  section, with live progress streaming in the browser.
+- **Expert Translation** (`#/translation`) — an author-aware translation & commentary engine:
+  import a philosophical/scientific book (.docx), draft translation + commentary passage-group
+  by passage-group with deterministic quality checks, resolve the human review queue, and
+  export versioned, checksummed bundles. Designed around a full spec in
+  [docs/translation/PLAN.md](docs/translation/PLAN.md).
 
 ```
 question ─▶ clarify ─▶ planner ─▶ topic queue ─▶ researcher pool ─▶ briefs ─▶ critic ─▶ follow-up queue ─▶ outliner ─▶ section writers ─▶ assemble
@@ -11,13 +19,20 @@ question ─▶ clarify ─▶ planner ─▶ topic queue ─▶ researcher pool
                                                                                                 plans gaps)
 ```
 
+```
+.docx ─▶ import/segment ─▶ passage groups ─▶ evidence pack ─▶ analyst ─▶ translator + commentary writer ─▶ deterministic checks ─▶ review queue ─▶ export bundle
+                                      (SQLite + FTS5 library)                                        (failures open      (version-exact    (manifest +
+                                                                                                      review tasks)       approvals)        checksums)
+```
+
 | Layer | Technology |
 | --- | --- |
-| LLM | The provider currently configured in OpenCode (mohaymen gateway) via an OpenAI-compatible API |
-| Multi-agent orchestration | **Microsoft Agent Framework** (`Agent`, `@tool`; a worker pool drains an `asyncio.Queue`) |
-| Web search & browsing | **Firefox MCP** (`@mozilla/firefox-mcp`) driven over JSON-RPC/stdio |
+| LLM | Shared OpenAI-compatible gateway (`LLM_BASE_URL` / `LLM_KEY` in `.env`) |
+| Multi-agent orchestration | **Microsoft Agent Framework** (research: `Agent` + `@tool`; translation: `MafGateway` adapter with a direct-call ablation mode) |
+| Web search & browsing | **Firefox MCP** (`@mozilla/firefox-mcp`) driven over JSON-RPC/stdio (research agent) |
+| Translation state | **SQLite (WAL + FTS5)** as the sole durable authority for the translation library |
 | Backend | Python · FastAPI · SSE streaming |
-| Frontend | React · Vite · assistant-ui |
+| Frontend | React · Vite · assistant-ui · Tailwind v4 |
 
 ## Why this design
 
@@ -38,9 +53,9 @@ Research on the current state of the art converged on the same shape, which this
 
 ## Requirements
 
-- Python 3.11+ (works on 3.14) and Node.js 18+.
+- Python 3.12+ and Node.js 18+.
 - A valid LLM key for the OpenAI-compatible gateway (set as `LLM_KEY`).
-- Firefox is launched automatically by the MCP server.
+- Firefox is launched automatically by the MCP server (research agent only).
 
 ## Setup
 
@@ -78,6 +93,10 @@ npm run dev        # http://localhost:5173, proxies /api to the backend on :8000
 ```
 
 ## API
+
+Both agents are served by one app. `GET /api/agents` lists the registered agents.
+
+### Research agent
 
 | Method | Path | Description |
 | --- | --- | --- |
@@ -125,6 +144,45 @@ cheaper/faster model for the critic, and `CRITIC_ROUNDS=0` skips the step entire
 pipeline then behaves exactly as before). If the critic fails or finds nothing, the run
 continues on the evidence already gathered.
 
+### Translation agent
+
+The translation engine is a synchronous, SQLite-backed service; the FastAPI layer
+(`backend/app/translation/translation_api.py`) is a thin adapter over it — one endpoint per
+service operation, the same discipline the design doc mandates. Long runs execute on a worker
+thread and report through the same SSE pattern as research runs.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/api/translation/books` | Upload a .docx → segmentation + generation groups |
+| `GET` | `/api/translation/books` / `GET /books/{id}` · `DELETE /books/{id}` | Inspect / remove imported books |
+| `POST` / `GET` | `/api/translation/projects` | Create (validated config) / list projects |
+| `GET` | `/api/translation/projects/{id}` | Project + config + coverage status |
+| `POST` | `/api/translation/projects/{id}/runs` | Body `{"dry_run": bool}` — plan only, or run on a worker thread |
+| `GET` | `/api/translation/runs/{id}` / `GET /runs/{id}/events` | Run state / SSE progress (`start`, `progress`, `done`, `error`) |
+| `GET` | `/api/translation/review/queue` / `GET /review/tasks/{id}` | Human review queue and task detail (output text, checks, evidence) |
+| `POST` | `/api/translation/review/tasks/{id}/decide` | `approve` / `reject` / `dispute` / `annotate` / `edit` (version-exact) |
+| `GET` / `POST` | `/api/translation/glossary` (+ `/glossary/{id}/approve`) | Locked term→rendering entries per sense and language |
+| `POST` | `/api/translation/exports` | Labelled, checksummed export bundle (refuses unapproved reviewed exports) |
+| `GET` | `/api/translation/projects/{id}/exports[/...]` | List bundles / download files |
+| `POST` | `/api/translation/proposals/{id}/triage`, `/decisions/{id}/resolve` | Non-linear revision work graph |
+
+Key engine properties (details in `docs/translation/PLAN.md`):
+
+- **Structured role calls.** analyst → shared comprehension brief → translator and
+  commentary-writer branches; every role call is JSON-schema-checked before handoff. The
+  `MafGateway` adapter runs each call through a fixed two-executor Agent-Framework workflow;
+  `orchestrator = "direct"` is the ablation baseline.
+- **Deterministic checks** on every artifact (passage coverage/alignment, glossary-by-sense,
+  citation resolution and quote fidelity, non-empty output). Failures open review tasks
+  automatically instead of silently passing.
+- **Human review is version-exact.** Every decision names the output version it decides;
+  edits create a new version whose approval is not inherited; idempotency keys make replayed
+  decisions no-ops.
+- **Exports refuse unapproved material** (`review.allow_draft_export` gates draft bundles) and
+  carry a SHA-256 manifest with per-passage provenance and approval records.
+- **Offline testing:** `provider = "fixture"` is a deterministic offline LLM, so the whole
+  import → run → review → export flow runs with no API key.
+
 ## Configuration
 
 All settings are environment variables (see `.env.example`). Key ones:
@@ -151,6 +209,8 @@ All settings are environment variables (see `.env.example`). Key ones:
 | `RESEARCHER_MAX_TOKENS` | `0` | Token ceiling for researcher briefs (`0` = no limit) |
 | `WRITER_MAX_TOKENS` | `0` | Token ceiling for the final report (`0` = no limit) |
 | `RUNS_DIR` | `./runs` | Where finished runs are saved |
+| `TRANSLATION_LIBRARY_DIR` | `./library` | Translation engine library (sources, SQLite state, exports) |
+| `TRANSLATION_MODEL` | — | Default model for translation projects (project config overrides) |
 | `FIREFOX_HEADLESS` | `true` | Run the browser headless |
 | `PROXY_HOST` / `PROXY_PORT` | — | Optional proxy for the browser |
 
@@ -158,19 +218,45 @@ All settings are environment variables (see `.env.example`). Key ones:
 
 ```
 backend/app/
-  config.py    # settings
+  config.py    # platform settings (LLM provider, research + translation knobs)
   firefox.py   # async Firefox-MCP client + search()/read() + DuckDuckGo HTML parsing
-  llm.py       # Agent Framework OpenAI-compatible client factory
+  llm.py       # Agent Framework OpenAI-compatible client factory (research)
   agents.py    # planner, parallel researchers, critic (questioner), writer, orchestration
   runs.py      # run manager + event fan-out + on-disk persistence
-  main.py      # FastAPI app + SSE
+  main.py      # FastAPI app: research routes + translation router + SSE
+  translation/ # Expert Translation agent
+    runs.py            # run engine: evidence → analyst → translator/commentary → checks
+    review.py          # version-exact human review decisions
+    exports.py         # labelled, checksummed export bundles
+    scheduler.py       # non-linear revision work graph (proposals/decisions)
+    documents.py       # DOCX import, passage segmentation, generation groups
+    evidence.py        # FTS5 evidence packs with quote-fidelity snapshots
+    llm.py / maf_adapter.py  # Gateway abstraction + Agent Framework adapter (fixture/openai)
+    db.py              # SQLite (WAL + FTS5) schema — the sole durable authority
+    translation_api.py # FastAPI adapter over the services
 frontend/src/
-  App.jsx          # runtime + chat thread + research side panel
+  App.jsx            # research view (runtime + chat thread + side panel) + hash routing
+  translation/
+    TranslationPage.jsx  # books / projects / glossary / run / review / exports UI
+  translationApi.js  # translation backend client
   researchAdapter.js # SSE -> assistant-ui ChatModelAdapter bridge
-  components/      # ProgressTimeline, SourcesPanel, thread.aui.tsx, ...
-  api.js           # backend client
-runs/            # saved runs: <run_id>.md (report) + <run_id>.json (snapshot)
+  components/        # ProgressTimeline, SourcesPanel, AgentSwitch, thread.aui.tsx, ...
+  api.js             # research backend client
+backend/tests/     # service-layer acceptance tests (fixture provider, offline)
+docs/translation/  # full engine design spec (PLAN.md)
+runs/              # saved research runs: <run_id>.md (report) + <run_id>.json (snapshot)
+library/           # translation library (gitignored): sources, state, exports
 ```
+
+## Testing
+
+```powershell
+cd backend
+python -m pytest tests/ -q
+```
+
+The suite runs fully offline: translation tests use the deterministic `fixture` provider, and
+the MAF adapter tests verify the Agent-Framework workflow matches direct role calls exactly.
 
 ## Notes & limitations
 

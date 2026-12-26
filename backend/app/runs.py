@@ -22,10 +22,13 @@ def _now() -> str:
 
 
 class Run:
-    def __init__(self, query: str, clarifications: list[dict[str, Any]] | None = None) -> None:
+    def __init__(self, query: str, clarifications: list[dict[str, Any]] | None = None,
+                 project_id: str | None = None) -> None:
         self.id = uuid.uuid4().hex[:12]
         self.query = query
         self.clarifications: list[dict[str, Any]] = clarifications or []
+        # Platform project this run belongs to (grouping only; may be None).
+        self.project_id: str | None = project_id
         self.status = "pending"
         self.history: list[dict[str, Any]] = []
         self.subscribers: set[asyncio.Queue] = set()
@@ -91,6 +94,7 @@ class Run:
             "run_id": self.id,
             "query": self.query,
             "clarifications": self.clarifications,
+            "project_id": self.project_id,
             "status": self.status,
             "report": self.report,
             "sources": self.sources,
@@ -106,8 +110,9 @@ class RunManager:
         self.runs: dict[str, Run] = {}
         self._tasks: dict[str, asyncio.Task] = {}
 
-    def create(self, query: str, clarifications: list[dict[str, Any]] | None = None) -> Run:
-        run = Run(query, clarifications)
+    def create(self, query: str, clarifications: list[dict[str, Any]] | None = None,
+               project_id: str | None = None) -> Run:
+        run = Run(query, clarifications, project_id)
         self.runs[run.id] = run
         return run
 
@@ -128,7 +133,8 @@ class RunManager:
             logger.warning("failed to load persisted run %s", run_id, exc_info=True)
             return None
 
-        run = Run(data.get("query", ""), data.get("clarifications", []))
+        run = Run(data.get("query", ""), data.get("clarifications", []),
+                  data.get("project_id"))
         run.id = data.get("run_id", run_id)
         run.status = data.get("status", "done")
         run.report = data.get("report")

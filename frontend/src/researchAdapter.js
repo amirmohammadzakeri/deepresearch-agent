@@ -15,6 +15,7 @@
 // the progress timeline and sources panel in sync.
 
 import { createResearch, eventStreamUrl, requestClarifications } from "./api.js";
+import { platformStore } from "./platformStore.js";
 import { CLARIFY_TOOL_NAME } from "./components/clarify-tool.aui";
 
 const TERMINAL = new Set(["done", "error"]);
@@ -108,7 +109,7 @@ async function* streamResearch({ query, clarifications, onEvent, abortSignal }) 
 
   let runId;
   try {
-    const created = await createResearch(query, clarifications);
+    const created = await createResearch(query, clarifications, platformStore.get().projectId);
     runId = created.run_id;
   } catch (err) {
     onEvent({ type: "error", message: err?.message || "Failed to start research" });
