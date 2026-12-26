@@ -130,8 +130,11 @@ class MafGateway:
             key = (os.environ.get("ET_OPENAI_API_KEY") or os.environ.get("LLM_API_KEY")
                    or os.environ.get("AVALAI_API_KEY") or os.environ.get("LLM_KEY", ""))
             base_url = os.environ.get("LLM_BASE_URL") or None
-            self._model_client = (OpenAIChatClient(model=self.model, base_url=base_url, api_key=key)
-                                  if base_url else OpenAIChatClient(model=self.model, api_key=key))
+            # Optional provider extras, e.g. LLM_REASONING_EFFORT=high (merged into request).
+            extra = {k: os.environ[k] for k in ("LLM_REASONING_EFFORT",) if os.environ.get(k)}
+            kwargs = dict(additional_properties=extra) if extra else {}
+            self._model_client = (OpenAIChatClient(model=self.model, base_url=base_url, api_key=key, **kwargs)
+                                  if base_url else OpenAIChatClient(model=self.model, api_key=key, **kwargs))
         self._call_ex, self._val_ex, self._holder = _make_executors(self._model_client)
         self._workflow = WorkflowBuilder(start_executor=self._call_ex).add_edge(
             self._call_ex, self._val_ex).build()
