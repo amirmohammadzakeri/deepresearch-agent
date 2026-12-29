@@ -59,8 +59,7 @@ def build_evidence_pack(
         if terms:
             try:
                 hits = conn.execute(
-                    "SELECT passage_id FROM passages_fts WHERE passages_fts MATCH ? "
-                    "ORDER BY bm25(passages_fts) LIMIT ?",
+                    "SELECT passage_id FROM passages_fts WHERE passages_fts MATCH ? LIMIT ?",
                     (terms, cross_corpus_k),
                 ).fetchall()
             except Exception:

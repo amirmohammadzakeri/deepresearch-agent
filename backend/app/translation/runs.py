@@ -159,24 +159,6 @@ def _dict_items(value: object) -> list[dict]:
     return [item for item in value if isinstance(item, dict)]
 
 
-def _evidence_ctx(items: list[dict], token_budget: int) -> list[dict]:
-    """Evidence quotes for model context; ~4 chars/token budget cap on total quotes.
-
-    The commentary-writer must READ what it cites — bare evidence_ids let it cite
-    passages it has never seen (citation checks then verify storage, not grounding).
-    """
-    char_budget = max(int(token_budget), 0) * 4
-    out: list[dict] = []
-    for it in items:
-        quote = it.get("quote", "")
-        if char_budget - len(quote) < 0:
-            break
-        char_budget -= len(quote)
-        out.append({"evidence_id": it.get("evidence_id"), "quote": quote,
-                    "retrieval_signal": it.get("retrieval_signal")})
-    return out
-
-
 def process_group(conn, run_id: str, project_id: str, cfg: dict, gateway: Gateway,
                   group_row, group_passages: list[dict], dry_run: bool = False) -> dict:
     proj_cfg = cfg.get("project", {})
@@ -219,11 +201,7 @@ def process_group(conn, run_id: str, project_id: str, cfg: dict, gateway: Gatewa
     # Hold contested shared meaning for expert resolution (PLAN §6.5).
     blocking_ambiguity = any(a.get("affects_shared_meaning") for a in brief["ambiguities"])
 
-    # Commentary runs FIRST so the shared reading is settled before drafting;
-    # the translator then receives that commentary as context.
-    commentary_text = ""
-
-    for output_type, lang_key in (("commentary", "commentary_language"), ("translation", "target_language")):
+    for output_type, lang_key in (("translation", "target_language"), ("commentary", "commentary_language")):
         if output_type not in outputs_requested:
             continue
         language = proj_cfg.get(lang_key, "en")
@@ -232,8 +210,7 @@ def process_group(conn, run_id: str, project_id: str, cfg: dict, gateway: Gatewa
                              "You are a translator. Produce a faithful draft for the target language, honouring glossary and constraints. Reply only with the JSON artifact.",
                              {"task": "translate", "passages": group_passages,
                               "glossary": glossary_by_lang.get(language, []),
-                              "target_language": language, "evidence_snapshot_id": ev_snapshot_id,
-                              "commentary": commentary_text},
+                              "target_language": language, "evidence_snapshot_id": ev_snapshot_id},
                              ["segments", "text", "proposals", "constraints", "decision_requests"],
                              schema={
                                  "segments": "array of objects {passage_id, text} — one per input passage, same order",
@@ -244,19 +221,15 @@ def process_group(conn, run_id: str, project_id: str, cfg: dict, gateway: Gatewa
                              })
         else:
             artifact = _call(gateway, "commentary-writer",
-                             "You are a commentary writer. Write reader-facing commentary natively in the target language, grounded in the evidence quotes provided. Reply only with the JSON artifact.",
+                             "You are a commentary writer. Write reader-facing commentary natively in the target language. Reply only with the JSON artifact.",
                              {"task": "commentary", "passages": group_passages,
                               "commentary_language": language, "evidence_ids": ev_ids,
-                              "evidence": _evidence_ctx(evidence_items, retr_cfg.get("evidence_token_budget", 12000)),
                               "evidence_snapshot_id": ev_snapshot_id},
                              ["sections", "claims"],
                              schema={
                                  "sections": "object mapping section title → STRING body text",
                                  "claims": "array of objects {text, evidence (array of objects {evidence_id})}",
                              })
-            commentary_text = artifact.get("text", "") or "\n\n".join(
-                _as_text(v) for v in (artifact.get("sections") or {}).values()
-                if isinstance(v, str))
 
         checks = run_deterministic_checks(conn, group_passages, artifact, output_type,
                                           language, glossary_by_lang.get(language, []), evidence_items)
