@@ -114,24 +114,6 @@ class MafGateway:
             base_url = os.environ.get("LLM_BASE_URL") or None
             self._model_client = (OpenAIChatClient(model=model, base_url=base_url, api_key=key)
                                   if base_url else OpenAIChatClient(model=model, api_key=key))
-        self._build_workflow()
-
-    def _build_workflow(self) -> None:
-        """(Re)build client-bound executors and workflow.
-
-        The async OpenAI client caches the event loop it was first used on, while
-        complete_structured runs each call in its own asyncio.run loop — after one
-        call the cached pool's loop is closed ("Event loop is closed"). Rebuilding
-        per call gives every loop a fresh client.
-        """
-        if self.provider == "openai":
-            from agent_framework.openai import OpenAIChatClient
-
-            key = (os.environ.get("ET_OPENAI_API_KEY") or os.environ.get("LLM_API_KEY")
-                   or os.environ.get("AVALAI_API_KEY") or os.environ.get("LLM_KEY", ""))
-            base_url = os.environ.get("LLM_BASE_URL") or None
-            self._model_client = (OpenAIChatClient(model=self.model, base_url=base_url, api_key=key)
-                                  if base_url else OpenAIChatClient(model=self.model, api_key=key))
         self._call_ex, self._val_ex, self._holder = _make_executors(self._model_client)
         self._workflow = WorkflowBuilder(start_executor=self._call_ex).add_edge(
             self._call_ex, self._val_ex).build()
@@ -142,7 +124,6 @@ class MafGateway:
     def complete_structured(self, role: str, system: str, user: str, required_keys: list[str]) -> LLMResponse:
         req = {"role": role, "system": system, "user": user,
                "provider": self.provider, "model": self.model, "required_keys": required_keys}
-        self._build_workflow()  # fresh client per loop (see _build_workflow docstring)
         try:
             asyncio.run(self._workflow.run(req))
         except ProviderError:
