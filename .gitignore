@@ -14,20 +14,3 @@ _scratch/
 
 # Generated research runs (report + snapshot per run)
 runs/
-
-# Translation agent: local library (sources, SQLite state, exports) and sample books
-library/
-*.docx
-~$*.docx
-backend/tests/.pytest_cache/
-.pytest_cache/
-
-# Platform project registry (local JSON store)
-platform/
-
-# ZCode workspace config
-.zcode/
-
-# Generated translation dump outputs (from e2e scripts)
-backend/tests/*.txt
-backend/tests/*.md

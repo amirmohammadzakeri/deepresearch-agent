@@ -1,10 +1,10 @@
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-export async function createResearch(query, clarifications = [], projectId = null) {
+export async function createResearch(query, clarifications = []) {
   const res = await fetch("/api/research", {
     method: "POST",
     headers: JSON_HEADERS,
-    body: JSON.stringify({ query, clarifications, project_id: projectId }),
+    body: JSON.stringify({ query, clarifications }),
   });
   if (!res.ok) {
     let detail = res.statusText;
